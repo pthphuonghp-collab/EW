@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="vi"><head><script>(function(){
+function slug(s){
+  try{return s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu,'').replace(/\s+/g,'-');}
+  catch(e){return s.trim().toLowerCase().replace(/[^a-z0-9\s_-]/g,'').replace(/\s+/g,'-');}
+}
+function findHashTarget(hash){
+  if(!hash||hash==='#')return null;
+  var raw=hash.charAt(0)==='#'?hash.slice(1):hash;
+  var dec=raw;
+  try{dec=decodeURIComponent(raw);}catch(e){}
+  var el=document.getElementById(raw)||document.getElementById(dec);
+  if(el)return el;
+  try{
+    if(typeof CSS!=='undefined'&&CSS.escape){
+      el=document.querySelector('[name="'+CSS.escape(raw)+'"]')||
+         document.querySelector('[name="'+CSS.escape(dec)+'"]');
+    }else{
+      var named=document.getElementsByName(raw);
+      if(named&&named.length>0)return named[0];
+    }
+  }catch(e){}
+  if(el)return el;
+  var targetSlug=slug(dec);
+  if(targetSlug){
+    var headings=document.querySelectorAll('h1,h2,h3,h4,h5,h6');
+    for(var i=0;i<headings.length;i++){
+      if(slug(headings[i].textContent||'')===targetSlug)return headings[i];
+    }
+  }
+  return null;
+}
+function getInPageHash(a,href){
+  if(href.charAt(0)==='#')return href;
+  try{
+    var u=new URL(href,window.location.href);
+    if(u.hash&&u.origin===window.location.origin&&u.pathname===window.location.pathname){
+      return u.hash;
+    }
+  }catch(e){}
+  return null;
+}
+function findAnchor(target){
+  var el=target instanceof Element?target:(target&&target.parentElement?target.parentElement:null);
+  return el&&typeof el.closest==='function'?el.closest('a'):null;
+}
+function configureAnchor(a){
+  var href=a.getAttribute('href');
+  if(!href||href.trim().toLowerCase().indexOf('javascript:')===0||a.hasAttribute('download'))return;
+  if(getInPageHash(a,href)!==null)return;
+  var t=a.getAttribute('target');
+  if(!t||t.toLowerCase()!=='_blank'){a.setAttribute('target','_blank');}
+  if(!a.getAttribute('rel')){a.setAttribute('rel','noopener noreferrer');}
+}
+function configureAllAnchors(){
+  var anchors=document.querySelectorAll('a[href]');
+  for(var i=0;i<anchors.length;i++){configureAnchor(anchors[i]);}
+}
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',configureAllAnchors,{once:true});
+}else{
+  configureAllAnchors();
+}
+document.addEventListener('click',function(event){
+  var a=findAnchor(event.target);
+  if(a)configureAnchor(a);
+},{capture:true});
+document.addEventListener('click',function(event){
+  if(event.defaultPrevented)return;
+  var a=findAnchor(event.target);
+  if(!a)return;
+  var href=a.getAttribute('href');
+  if(!href||href.trim().toLowerCase().indexOf('javascript:')===0||a.hasAttribute('download'))return;
+  var hash=getInPageHash(a,href);
+  if(hash===null)return;
+  event.preventDefault();
+  if(hash==='#'){window.scrollTo({top:0,behavior:'smooth'});return;}
+  var targetEl=findHashTarget(hash);
+  if(targetEl){targetEl.scrollIntoView({behavior:'smooth',block:'start'});}
+});
+})();</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bánh Xe Cảm Xúc Tương Tác - Hôm Nay Bạn Cảm Thấy Thế Nào?</title>
+    <!-- Thẻ Meta chuẩn Facebook Open Graph để hiển thị đẹp khi dán link lên bài đăng -->
+    <meta property="og:title" content="🎡 Bánh Xe Cảm Xúc Tương Tác - Khám phá cảm xúc của bạn ngay!">
+    <meta property="og:description" content="Bấm quay bánh xe hoặc chạm vào từng ô cảm xúc để hiểu rõ biểu hiện tâm lý, cơ thể và thông điệp ẩn sau cảm xúc của bạn.">
+    <meta property="og:type" content="website">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            overflow-x: hidden;
+        }
+        .wheel-container {
+            position: relative;
+            width: 100%;
+            max-width: 620px;
+            aspect-ratio: 1 / 1;
+            margin: 0 auto;
+        }
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            cursor: pointer;
+            filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.12));
+        }
+        /* Kim chỉ thị ở đỉnh 12 giờ */
+        .pointer {
+            position: absolute;
+            top: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 16px solid transparent;
+            border-right: 16px solid transparent;
+            border-top: 30px solid #1e293b;
+            z-index: 20;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3));
+            transition: transform 0.1s ease;
+        }
+        .pointer-inner {
+            position: absolute;
+            top: -28px;
+            left: -10px;
+            width: 0;
+            height: 0;
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-top: 20px solid #f59e0b;
+        }
+        .spin-btn {
+            background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .spin-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -5px rgba(37, 99, 235, 0.4);
+        }
+        .spin-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+        .spin-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        @keyframes pulseHighlight {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+        .result-card-active {
+            animation: pulseHighlight 0.5s ease-in-out;
+        }
+    </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.sticky{position:sticky}.inset-0{inset:0px}.bottom-5{bottom:1.25rem}.left-1\/2{left:50%}.top-0{top:0px}.z-30{z-index:30}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.my-2{margin-top:0.5rem;margin-bottom:0.5rem}.mb-1{margin-bottom:0.25rem}.mb-1\.5{margin-bottom:0.375rem}.mb-2{margin-bottom:0.5rem}.mb-2\.5{margin-bottom:0.625rem}.mb-3{margin-bottom:0.75rem}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-2{margin-top:0.5rem}.mt-3{margin-top:0.75rem}.mt-6{margin-top:1.5rem}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-10{height:2.5rem}.h-2{height:0.5rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-8{height:2rem}.min-h-screen{min-height:100vh}.w-10{width:2.5rem}.w-2{width:0.5rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-8{width:2rem}.w-full{width:100%}.max-w-7xl{max-width:80rem}.max-w-\[90vw\]{max-width:90vw}.max-w-lg{max-width:32rem}.flex-grow{flex-grow:1}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.items-baseline{align-items:baseline}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-5{gap:1.25rem}.gap-8{gap:2rem}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.rounded{border-radius:0.25rem}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-amber-200\/70{border-color:rgb(253 230 138 / 0.7)}.border-blue-200{--tw-border-opacity:1;border-color:rgb(191 219 254 / var(--tw-border-opacity, 1))}.border-emerald-200{--tw-border-opacity:1;border-color:rgb(167 243 208 / var(--tw-border-opacity, 1))}.border-indigo-200{--tw-border-opacity:1;border-color:rgb(199 210 254 / var(--tw-border-opacity, 1))}.border-rose-200{--tw-border-opacity:1;border-color:rgb(254 205 211 / var(--tw-border-opacity, 1))}.border-slate-100{--tw-border-opacity:1;border-color:rgb(241 245 249 / var(--tw-border-opacity, 1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240 / var(--tw-border-opacity, 1))}.border-slate-200\/80{border-color:rgb(226 232 240 / 0.8)}.border-emerald-200\/80{border-color:rgb(167 243 208 / 0.8)}.bg-amber-50{--tw-bg-opacity:1;background-color:rgb(255 251 235 / var(--tw-bg-opacity, 1))}.bg-black\/20{background-color:rgb(0 0 0 / 0.2)}.bg-blue-50{--tw-bg-opacity:1;background-color:rgb(239 246 255 / var(--tw-bg-opacity, 1))}.bg-blue-600{--tw-bg-opacity:1;background-color:rgb(37 99 235 / var(--tw-bg-opacity, 1))}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245 / var(--tw-bg-opacity, 1))}.bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129 / var(--tw-bg-opacity, 1))}.bg-indigo-50{--tw-bg-opacity:1;background-color:rgb(238 242 255 / var(--tw-bg-opacity, 1))}.bg-indigo-600{--tw-bg-opacity:1;background-color:rgb(79 70 229 / var(--tw-bg-opacity, 1))}.bg-rose-50{--tw-bg-opacity:1;background-color:rgb(255 241 242 / var(--tw-bg-opacity, 1))}.bg-rose-500{--tw-bg-opacity:1;background-color:rgb(244 63 94 / var(--tw-bg-opacity, 1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(248 250 252 / var(--tw-bg-opacity, 1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.bg-slate-900\/60{background-color:rgb(15 23 42 / 0.6)}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-white\/20{background-color:rgb(255 255 255 / 0.2)}.bg-gradient-to-tr{background-image:linear-gradient(to top right, var(--tw-gradient-stops))}.from-amber-400{--tw-gradient-from:#fbbf24 var(--tw-gradient-from-position);--tw-gradient-to:rgb(251 191 36 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-rose-500{--tw-gradient-to:rgb(244 63 94 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #f43f5e var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-indigo-600{--tw-gradient-to:#4f46e5 var(--tw-gradient-to-position)}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-6{padding:1.5rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-8{padding-left:2rem;padding-right:2rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.pb-3{padding-bottom:0.75rem}.pt-2{padding-top:0.5rem}.text-center{text-align:center}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-extrabold{font-weight:800}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.italic{font-style:italic}.leading-relaxed{line-height:1.625}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.text-amber-800{--tw-text-opacity:1;color:rgb(146 64 14 / var(--tw-text-opacity, 1))}.text-amber-900{--tw-text-opacity:1;color:rgb(120 53 15 / var(--tw-text-opacity, 1))}.text-blue-800{--tw-text-opacity:1;color:rgb(30 64 175 / var(--tw-text-opacity, 1))}.text-blue-900{--tw-text-opacity:1;color:rgb(30 58 138 / var(--tw-text-opacity, 1))}.text-emerald-600{--tw-text-opacity:1;color:rgb(5 150 105 / var(--tw-text-opacity, 1))}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87 / var(--tw-text-opacity, 1))}.text-indigo-700{--tw-text-opacity:1;color:rgb(67 56 202 / var(--tw-text-opacity, 1))}.text-rose-600{--tw-text-opacity:1;color:rgb(225 29 72 / var(--tw-text-opacity, 1))}.text-rose-700{--tw-text-opacity:1;color:rgb(190 18 60 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.text-slate-600{--tw-text-opacity:1;color:rgb(71 85 105 / var(--tw-text-opacity, 1))}.text-slate-700{--tw-text-opacity:1;color:rgb(51 65 85 / var(--tw-text-opacity, 1))}.text-slate-800{--tw-text-opacity:1;color:rgb(30 41 59 / var(--tw-text-opacity, 1))}.text-slate-900{--tw-text-opacity:1;color:rgb(15 23 42 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-emerald-800{--tw-text-opacity:1;color:rgb(6 95 70 / var(--tw-text-opacity, 1))}.text-emerald-900{--tw-text-opacity:1;color:rgb(6 78 59 / var(--tw-text-opacity, 1))}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.opacity-0{opacity:0}.opacity-90{opacity:0.9}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-md{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.backdrop-blur-sm{--tw-backdrop-blur:blur(4px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-colors{transition-property:color, background-color, border-color, fill, stroke, -webkit-text-decoration-color;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, -webkit-text-decoration-color;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-300{transition-duration:300ms}.hover\:bg-blue-700:hover{--tw-bg-opacity:1;background-color:rgb(29 78 216 / var(--tw-bg-opacity, 1))}.hover\:bg-indigo-100:hover{--tw-bg-opacity:1;background-color:rgb(224 231 255 / var(--tw-bg-opacity, 1))}.hover\:bg-indigo-700:hover{--tw-bg-opacity:1;background-color:rgb(67 56 202 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-100:hover{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-200:hover{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.hover\:text-slate-600:hover{--tw-text-opacity:1;color:rgb(71 85 105 / var(--tw-text-opacity, 1))}.hover\:opacity-90:hover{opacity:0.9}@media (min-width: 640px){.sm\:block{display:block}.sm\:inline{display:inline}.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:p-6{padding:1.5rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:text-4xl{font-size:2.25rem;line-height:2.5rem}.sm\:text-base{font-size:1rem;line-height:1.5rem}.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}.sm\:text-xl{font-size:1.25rem;line-height:1.75rem}}@media (min-width: 768px){.md\:inline-flex{display:inline-flex}}@media (min-width: 1024px){.lg\:col-span-5{grid-column:span 5 / span 5}.lg\:col-span-7{grid-column:span 7 / span 7}.lg\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.lg\:px-8{padding-left:2rem;padding-right:2rem}.lg\:py-8{padding-top:2rem;padding-bottom:2rem}}</style></head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-400 via-rose-500 to-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-md">
+                    🎡
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Bánh Xe Cảm Xúc (Feelings Wheel)</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Dựa trên mô hình Giao tiếp Trắc ẩn (NVC) - Marshall Rosenberg</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2 text-xs font-medium">
+                <button id="openGuideBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold transition">
+                    <span>🚀</span> Cách lấy link đăng Facebook
+                </button>
+                <span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Đáp ứng (Phải)
+                </span>
+                <span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                    <span class="w-2 h-2 rounded-full bg-rose-500"></span> Chưa đáp ứng (Trái)
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- Cột trái: Bánh xe quay -->
+            <div class="lg:col-span-7 flex flex-col items-center">
+                <div class="bg-white p-4 sm:p-6 rounded-3xl shadow-sm border border-slate-200/80 w-full flex flex-col items-center">
+                    
+                    <!-- Nhãn chỉ hướng hai nửa bánh xe -->
+                    <div class="w-full flex justify-between text-xs sm:text-sm font-bold mb-3 px-2">
+                        <span class="text-rose-600 flex items-center gap-1">
+                            ⬅️ Nhu cầu CHƯA được đáp ứng
+                        </span>
+                        <span class="text-emerald-600 flex items-center gap-1">
+                            Nhu cầu ĐƯỢC đáp ứng ➡️
+                        </span>
+                    </div>
+
+                    <!-- Khung chứa Canvas bánh xe -->
+                    <div class="wheel-container my-2">
+                        <div id="wheelPointer" class="pointer" style="transform: translateX(-50%) rotate(0deg);">
+                            <div class="pointer-inner"></div>
+                        </div>
+                        <canvas id="wheelCanvas" width="1026" height="1026"></canvas>
+                    </div>
+
+                    <!-- Nút điều khiển -->
+                    <div class="mt-6 flex flex-wrap items-center justify-center gap-3 w-full">
+                        <button id="spinBtn" class="spin-btn text-white font-bold text-base sm:text-lg px-8 py-3.5 rounded-2xl shadow-lg flex items-center gap-2.5">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                            </svg>
+                            <span>QUAY BÁNH XE</span>
+                        </button>
+                        
+                        <button id="soundToggleBtn" class="px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-sm flex items-center gap-2 transition" title="Bật/Tắt âm thanh">
+                            <span id="soundIcon">🔊</span>
+                            <span class="hidden sm:inline">Âm thanh</span>
+                        </button>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-3 text-center">
+                        Mẹo: Bạn có thể bấm nút <b>Quay Bánh Xe</b> để chọn ngẫu nhiên hoặc <b>chạm trực tiếp vào bất kỳ ô nào</b> trên bánh xe để xem mô tả!
+                    </p>
+                </div>
+            </div>
+
+            <!-- Cột phải: Bảng phân tích & mô tả biểu hiện cảm xúc -->
+            <div class="lg:col-span-5 flex flex-col gap-5">
+                
+                <!-- Card kết quả chính -->
+                <div id="resultCard" class="bg-white rounded-3xl shadow-md border border-slate-200 overflow-hidden transition-all result-card-active">
+                    <!-- Thanh màu đại diện cảm xúc -->
+                    <div id="resultHeaderBg" class="p-6 text-white transition-colors duration-300" style="background-color: rgb(244, 63, 94);">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span id="needBadge" class="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-black/20 backdrop-blur-sm">✨ Nhu cầu được đáp ứng</span>
+                            <span id="categoryBadge" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/20">Cốt lõi: Bình yên (Peaceful)</span>
+                        </div>
+                        <div class="flex items-baseline gap-3 mt-2">
+                            <h2 id="emotionVi" class="text-3xl sm:text-4xl font-extrabold tracking-tight">Hài hòa • Cân bằng</h2>
+                            <span id="emotionEn" class="text-lg font-medium opacity-90">(Harmonious / Balanced)</span>
+                        </div>
+                        <p id="emotionSub" class="text-sm opacity-90 mt-1">Nhóm cảm xúc: <b>Bình yên</b> → <b>Hài hòa</b> → <b>Cân bằng</b></p>
+                    </div>
+
+                    <!-- Nội dung chi tiết biểu hiện -->
+                    <div class="p-6 space-y-5">
+                        <!-- Định nghĩa / Bản chất -->
+                        <div>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1.5">
+                                <span>💡</span> Bản chất cảm xúc
+                            </h3>
+                            <p id="emotionDesc" class="text-slate-700 text-sm sm:text-base leading-relaxed">Cảm giác mọi khía cạnh trong cuộc sống và nội tâm đang hòa quyện nhịp nhàng.</p>
+                        </div>
+
+                        <!-- Biểu hiện chi tiết -->
+                        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-100 space-y-3">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                <span>🔍</span> Biểu hiện nhận diện đặc trưng
+                            </h3>
+                            
+                            <div class="space-y-2.5 text-sm">
+                                <div class="flex items-start gap-2.5">
+                                    <span class="text-base mt-0.5">🧠</span>
+                                    <div>
+                                        <span class="font-semibold text-slate-800">Tâm lý &amp; Suy nghĩ: </span>
+                                        <span id="signMental" class="text-slate-600">Không có sự giằng xé nội tâm, lý trí và cảm xúc đồng thuận.</span>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-start gap-2.5">
+                                    <span class="text-base mt-0.5">🫀</span>
+                                    <div>
+                                        <span class="font-semibold text-slate-800">Phản ứng cơ thể: </span>
+                                        <span id="signPhysical" class="text-slate-600">Cơ thể khỏe khoắn, tràn đầy sinh khí nhưng vẫn rất nhẹ nhàng.</span>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-start gap-2.5">
+                                    <span class="text-base mt-0.5">🗣️</span>
+                                    <div>
+                                        <span class="font-semibold text-slate-800">Hành vi &amp; Lời nói: </span>
+                                        <span id="signBehavior" class="text-slate-600">Sắp xếp công việc và cuộc sống hợp lý, ứng xử hài hòa với mọi người.</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Thông điệp nhu cầu / Gợi ý ứng xử -->
+                        <div id="needInsightBox" class="rounded-2xl p-4 bg-emerald-50 border border-emerald-200/80">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-1 flex items-center gap-1.5">
+                                <span>🌱</span> Thông điệp &amp; Gợi ý thực hành
+                            </h4>
+                            <p id="emotionAdvice" class="text-xs sm:text-sm text-emerald-900 leading-relaxed">Lắng nghe cơ thể và cảm xúc mỗi ngày để giữ vững nhịp điệu cân bằng này.</p>
+                        </div>
+
+                        <!-- Khu vực Chia sẻ lên Facebook / Mạng xã hội -->
+                        <div class="pt-2 border-t border-slate-100">
+                            <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-1.5">
+                                <span>📲</span> Chia sẻ kết quả này lên Facebook
+                            </p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <button id="downloadCardBtn" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-2 transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                                    </svg>
+                                    <span>Tải ảnh thẻ đăng FB</span>
+                                </button>
+                                <button id="copyPostBtn" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                                    </svg>
+                                    <span>Sao chép Caption + Link</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lịch sử các lần quay -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Lịch sử cảm xúc vừa khám phá</h3>
+                        <button id="clearHistoryBtn" class="text-xs text-slate-400 hover:text-slate-600">Xóa</button>
+                    </div>
+                    <div id="historyList" class="flex flex-wrap gap-2"><button class="text-xs font-semibold px-3 py-1.5 rounded-full text-white shadow-sm hover:opacity-90 transition flex items-center gap-1.5" style="background-color: rgb(244, 63, 94);">Hài hòa (Cân bằng)</button></div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Thông báo Toast (thay thế alert) -->
+    <div id="toastNotification" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-medium px-5 py-3 rounded-2xl shadow-xl opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2 max-w-[90vw]">
+        <span id="toastIcon">✅</span>
+        <span id="toastMsg">Đã sao chép nội dung!</span>
+    </div>
+
+    <!-- Modal Hướng dẫn biến file thành Link Web công khai để đăng Facebook -->
+    <div id="guideModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4 flex">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                    <span>🌐</span> Cách đưa Bánh Xe lên Facebook cho mọi người dùng
+                </h3>
+                <button id="closeGuideBtn" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-bold">✕</button>
+            </div>
+            
+            <div class="space-y-3 text-sm text-slate-600 leading-relaxed">
+                <p>Ứng dụng này được đóng gói gọn trong <b>1 file HTML duy nhất</b>. Để ai nhìn thấy bài đăng Facebook cũng bấm vào chơi được ngay trên điện thoại:</p>
+                
+                <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-2">
+                    <p class="font-bold text-slate-800">Bước 1: Lưu file ứng dụng về máy</p>
+                    <p class="text-xs">Bấm nút <b>"Tải file App (.html)"</b> ngay bên dưới để lưu file <code class="bg-slate-200 px-1.5 py-0.5 rounded text-slate-800">banh-xe-cam-xuc.html</code> về điện thoại hoặc máy tính.</p>
+                </div>
+
+                <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-2">
+                    <p class="font-bold text-slate-800">Bước 2: Tạo Link Web miễn phí trong 10 giây</p>
+                    <p class="text-xs">Truy cập <b>tiiny.host</b> hoặc <b>app.netlify.com/drop</b>, kéo thả file vừa tải lên. Hệ thống sẽ cấp ngay cho bạn 1 đường link công khai (ví dụ: <i>banhxecamxuc.tiiny.site</i>).</p>
+                </div>
+
+                <div class="bg-blue-50 p-3.5 rounded-2xl border border-blue-200 space-y-1">
+                    <p class="font-bold text-blue-900">Bước 3: Đăng bài lên Facebook</p>
+                    <p class="text-xs text-blue-800">Dán đường link đó vào bài đăng Facebook (hoặc kèm ảnh thẻ kết quả vừa tải). Mọi người chỉ cần chạm vào link là bánh xe mở ra ngay lập tức!</p>
+                </div>
+            </div>
+
+            <div class="pt-2 flex flex-wrap gap-2.5 justify-end">
+                <button id="downloadAppHtmlBtn" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-sm flex items-center gap-2 transition">
+                    <span>⬇️ Tải file App độc lập (.html)</span>
+                </button>
+                <button id="closeGuideBtnBottom" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm">
+                    Đóng
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * DỮ LIỆU BÁNH XE CẢM XÚC (THEO ĐÚNG CẤU TRÚC 12 NHÓM CỦA HÌNH ẢNH)
+         * Nửa bên phải (góc -90° đến +90°): Feelings when your needs are met (6 nhóm)
+         * Nửa bên trái (góc +90° đến +270°): Feelings when your needs are not met (6 nhóm)
+         * Mỗi nhóm gồm 3 lớp đồng tâm:
+         * - Lớp trong (Core): Cảm xúc cốt lõi
+         * - Lớp giữa (Middle): Cảm xúc nhánh
+         * - Lớp ngoài (Outer): Cảm xúc sắc thái chi tiết
+         */
+        const WHEEL_DATA = [
+            // ================= NỬA PHẢI: NHU CẦU ĐƯỢC ĐÁP ỨNG (6 NHÓM) =================
+            {
+                id: "proud",
+                coreEn: "Proud",
+                coreVi: "Tự hào",
+                needMet: true,
+                colorCore: "#f59e0b",
+                colorMid: "#fbbf24",
+                colorOuter: "#fcd34d",
+                textColor: "#1e293b",
+                items: [
+                    { midEn: "Self-Confident", midVi: "Tự tin", outEn: "Poised", outVi: "Điềm tĩnh",
+                      desc: "Cảm giác vững vàng, làm chủ được bản thân và tin vào năng lực của chính mình.",
+                      mental: "Tư duy sáng suốt, không dao động trước áp lực hay ánh nhìn đánh giá.",
+                      physical: "Dáng đứng thẳng, hơi thở đều, ánh mắt bình thản và nụ cười nhẹ.",
+                      behavior: "Ứng xử chừng mực, giao tiếp mạch lạc và đưa ra quyết định dứt khoát.",
+                      advice: "Duy trì sự cân bằng này và lan tỏa sự bình an đến tập thể." },
+                    { midEn: "Self-Esteem", midVi: "Tự trọng", outEn: "Self-Assured", outVi: "Quả quyết",
+                      desc: "Nhận thức rõ giá trị bản thân và tin tưởng chắc chắn vào con đường mình chọn.",
+                      mental: "Tôn trọng giá trị cốt lõi của bản thân, không dễ bị lung lay bởi lời chê bai.",
+                      physical: "Cơ thể thả lỏng nhưng đầy nội lực, giọng nói rõ ràng, ấm áp.",
+                      behavior: "Dám nói 'không' khi cần thiết và bảo vệ ranh giới cá nhân lành mạnh.",
+                      advice: "Tiếp tục trân trọng những điểm mạnh độc đáo của riêng bạn." },
+                    { midEn: "Encouraged", midVi: "Được khích lệ", outEn: "Fulfilled", outVi: "Viên mãn",
+                      desc: "Cảm thấy được tiếp thêm động lực và hài lòng sâu sắc với những gì đã đạt được.",
+                      mental: "Tràn đầy hy vọng, thấy công sức bỏ ra hoàn toàn xứng đáng.",
+                      physical: "Lồng ngực ấm áp, gương mặt rạng rỡ, cơ thể nhẹ nhõm.",
+                      behavior: "Sẵn sàng chia sẻ niềm vui và gửi lời cảm ơn đến những người đồng hành.",
+                      advice: "Lưu giữ khoảnh khắc trọn vẹn này như một nguồn năng lượng dự trữ." },
+                    { midEn: "Powerful", midVi: "Mạnh mẽ", outEn: "Empowered", outVi: "Đầy nội lực",
+                      desc: "Cảm nhận rõ sức mạnh bên trong và khả năng tạo ra tác động tích cực.",
+                      mental: "Tập trung cao độ vào giải pháp, tin rằng mọi trở ngại đều có thể vượt qua.",
+                      physical: "Nhịp tim khỏe khoắn, cơ bắp tràn đầy sinh lực, ánh mắt kiên định.",
+                      behavior: "Chủ động dẫn dắt, hỗ trợ người yếu thế và bắt tay hành động ngay.",
+                      advice: "Sử dụng sức mạnh nội tại để kiến tạo giá trị chung cho mọi người." }
+                ]
+            },
+            {
+                id: "joyful",
+                coreEn: "Joyful",
+                coreVi: "Vui sướng",
+                needMet: true,
+                colorCore: "#eab308",
+                colorMid: "#facc15",
+                colorOuter: "#fef08a",
+                textColor: "#1e293b",
+                items: [
+                    { midEn: "Happy", midVi: "Hạnh phúc", outEn: "Delighted", outVi: "Hân hoan",
+                      desc: "Niềm vui tươi sáng, nhẹ nhàng khi mọi việc diễn ra thuận lợi như mong đợi.",
+                      mental: "Tâm trí rộng mở, dễ dàng nhìn thấy vẻ đẹp trong những điều giản dị.",
+                      physical: "Khóe môi mỉm cười tự nhiên, đôi mắt sáng long lanh, cơ thể thư giãn.",
+                      behavior: "Cởi mở trò chuyện, hay cười và dễ dàng lan tỏa năng lượng tích cực.",
+                      advice: "Tận hưởng trọn vẹn niềm vui hiện tại mà không cần lo lắng về tương lai." },
+                    { midEn: "Ecstatic", midVi: "Ngây ngất", outEn: "Thrilled", outVi: "Phấn khích",
+                      desc: "Cảm giác vui sướng tột độ, vỡ òa trước một tin vui hoặc trải nghiệm bất ngờ.",
+                      mental: "Hưng phấn cao độ, mọi muộn phiền dường như tan biến hoàn toàn.",
+                      physical: "Tim đập nhanh vì vui, cơ thể như muốn nhảy lên, giọng nói cao và hào hứng.",
+                      behavior: "Reo vui, vỗ tay, muốn chia sẻ ngay tin tốt lành với người thân yêu.",
+                      advice: "Chia sẻ niềm phấn khích này với những người xung quanh để nhân đôi niềm vui." },
+                    { midEn: "Excited", midVi: "Hào hứng", outEn: "Passionate", outVi: "Nhiệt huyết",
+                      desc: "Sự mong chờ đầy năng lượng và say mê hướng tới một mục tiêu hay sự kiện sắp tới.",
+                      mental: "Đầu óc nảy ra nhiều ý tưởng sáng tạo, tràn ngập sự tò mò tích cực.",
+                      physical: "Cơ thể linh hoạt, cử chỉ tay sinh động, ánh mắt tập trung rực sáng.",
+                      behavior: "Bắt tay vào chuẩn bị nhiệt tình, truyền lửa cho cả đội nhóm.",
+                      advice: "Hướng nguồn nhiệt huyết dồi dào này vào hành động cụ thể." },
+                    { midEn: "Grateful", midVi: "Biết ơn", outEn: "Thankful", outVi: "Trân trọng",
+                      desc: "Cảm xúc ấm áp khi nhận ra những điều tốt đẹp và sự giúp đỡ từ cuộc sống.",
+                      mental: "Cảm thấy đủ đầy, bớt so sánh và trân quý những gì đang có.",
+                      physical: "Vùng tim ấm áp, hơi thở sâu và chậm, nét mặt hiền hòa.",
+                      behavior: "Bày tỏ lời cảm ơn chân thành, sẵn lòng giúp đỡ lại người khác.",
+                      advice: "Viết ra hoặc nói trực tiếp lời cảm ơn tới người đã mang lại điều tốt đẹp cho bạn." }
+                ]
+            },
+            {
+                id: "intrigued",
+                coreEn: "Intrigued",
+                coreVi: "Hứng thú",
+                needMet: true,
+                colorCore: "#84cc16",
+                colorMid: "#a3e635",
+                colorOuter: "#d9f99d",
+                textColor: "#1e293b",
+                items: [
+                    { midEn: "Engaged", midVi: "Nhập tâm", outEn: "Absorbed", outVi: "Say mê",
+                      desc: "Trạng thái hòa mình hoàn toàn vào công việc hoặc cuộc trò chuyện hiện tại.",
+                      mental: "Tập trung sâu sắc, quên đi khái niệm thời gian và các yếu tố gây nhiễu.",
+                      physical: "Ánh mắt hướng thẳng vào đối tượng, cơ thể hơi nghiêng về phía trước.",
+                      behavior: "Lắng nghe chăm chú, đặt câu hỏi sâu sắc và làm việc hiệu quả cao.",
+                      advice: "Đây là trạng thái 'dòng chảy' (Flow) tuyệt vời để sáng tạo và học tập." },
+                    { midEn: "Fascinated", midVi: "Lôi cuốn", outEn: "Curious", outVi: "Tò mò",
+                      desc: "Sự kích thích trí tuệ mạnh mẽ muốn khám phá, tìm hiểu bản chất của sự việc.",
+                      mental: "Tư duy linh hoạt, liên tục đặt câu hỏi 'Tại sao?' và 'Như thế nào?'.",
+                      physical: "Đôi mắt mở to chăm chú, đầu hơi nghiêng lắng nghe, biểu cảm sinh động.",
+                      behavior: "Chủ động tìm tòi tài liệu, thử nghiệm cách làm mới và khám phá.",
+                      advice: "Nuôi dưỡng trí tò mò này vì đó là chìa khóa của sự trưởng thành." },
+                    { midEn: "Entranced", midVi: "Mê mẩn", outEn: "Mesmerized", outVi: "Say đắm",
+                      desc: "Cảm giác bị thu hút hoàn toàn bởi vẻ đẹp, nghệ thuật hoặc một ý tưởng độc đáo.",
+                      mental: "Tâm trí tĩnh lặng nhưng đầy ngưỡng mộ, tạm gác lại mọi suy tư thường nhật.",
+                      physical: "Hơi thở nhẹ, cơ thể thả lỏng hoàn toàn, ánh nhìn không rời.",
+                      behavior: "Tận hưởng trọn vẹn từng khoảnh khắc, ít nói nhưng cảm nhận rất sâu.",
+                      advice: "Cho phép bản thân đắm chìm trong vẻ đẹp để tái tạo năng lượng tinh thần." },
+                    { midEn: "Energetic", midVi: "Tràn năng lượng", outEn: "Animated", outVi: "Sôi nổi",
+                      desc: "Cảm giác tươi mới, tỉnh táo và dồi dào sức sống cả về thể chất lẫn tinh thần.",
+                      mental: "Đầu óc minh mẫn, phản xạ nhanh nhạy, sẵn sàng cho mọi hoạt động.",
+                      physical: "Bước đi nhanh nhẹn, cơ thể nhẹ nhõm, gương mặt tươi tỉnh.",
+                      behavior: "Giao tiếp hoạt bát, chủ động khởi xướng các hoạt động tập thể.",
+                      advice: "Tận dụng nguồn năng lượng đỉnh cao này để giải quyết các việc quan trọng." }
+                ]
+            },
+            {
+                id: "trusting",
+                coreEn: "Trusting",
+                coreVi: "Tin tưởng",
+                needMet: true,
+                colorCore: "#0ea5e9",
+                colorMid: "#38bdf8",
+                colorOuter: "#bae6fd",
+                textColor: "#0f172a",
+                items: [
+                    { midEn: "Assured", midVi: "Vững tâm", outEn: "Relieved", outVi: "Nhẹ nhõm",
+                      desc: "Cảm giác trút bỏ được gánh nặng lo âu khi mọi việc đã nằm trong tầm kiểm soát.",
+                      mental: "Tâm trí được giải phóng khỏi căng thẳng, cảm thấy bình yên trở lại.",
+                      physical: "Thở phào nhẹ nhõm, đôi vai hạ xuống thả lỏng, cơ mặt giãn ra.",
+                      behavior: "Mỉm cười thư thái, chia sẻ sự yên tâm với những người liên quan.",
+                      advice: "Hít một hơi thật sâu và tận hưởng cảm giác an toàn vừa trở lại." },
+                    { midEn: "Hopeful", midVi: "Hy vọng", outEn: "Optimistic", outVi: "Lạc quan",
+                      desc: "Niềm tin tích cực rằng tương lai sẽ mang lại những điều tốt đẹp và cơ hội mới.",
+                      mental: "Nhìn thấy ánh sáng và giải pháp ngay cả trong hoàn cảnh còn thử thách.",
+                      physical: "Ánh mắt hướng lên tươi sáng, hơi thở đều đặn, cơ thể thư thái.",
+                      behavior: "Động viên người khác, lập kế hoạch cho tương lai với tâm thế hào hứng.",
+                      advice: "Kết hợp sự lạc quan với các bước hành động thực tế mỗi ngày." },
+                    { midEn: "Secure", midVi: "An toàn", outEn: "Safe", outVi: "Được bảo vệ",
+                      desc: "Cảm giác được che chở, không bị đe dọa về cả thể chất lẫn tinh thần.",
+                      mental: "Không cần phòng thủ hay cảnh giác, tâm trí hoàn toàn nghỉ ngơi.",
+                      physical: "Nhịp tim ổn định, cơ thể ấm áp, giấc ngủ ngon và sâu.",
+                      behavior: "Cởi mở chia sẻ suy nghĩ thật mà không sợ bị phán xét hay tổn thương.",
+                      advice: "Trân trọng môi trường và những mối quan hệ mang lại cho bạn sự an toàn này." },
+                    { midEn: "Confident", midVi: "Tin cậy", outEn: "Certain", outVi: "Chắc chắn",
+                      desc: "Sự tin tưởng vững chắc vào người khác hoặc vào tính đúng đắn của sự việc.",
+                      mental: "Không còn hoài nghi hay do dự, mọi thứ trở nên rõ ràng, minh bạch.",
+                      physical: "Tư thế vững chãi, cái bắt tay chặt chẽ, ánh nhìn thẳng thắn.",
+                      behavior: "Sẵn sàng ủy thác, hợp tác lâu dài và cam kết đồng hành.",
+                      advice: "Sự tin cậy là nền tảng quý giá nhất của mọi mối quan hệ bền vững." }
+                ]
+            },
+            {
+                id: "loving",
+                coreEn: "Loving",
+                coreVi: "Yêu thương",
+                needMet: true,
+                colorCore: "#8b5cf6",
+                colorMid: "#a78bfa",
+                colorOuter: "#ddd6fe",
+                textColor: "#1e1b4b",
+                items: [
+                    { midEn: "Affectionate", midVi: "Trìu mến", outEn: "Friendly", outVi: "Thân thiện",
+                      desc: "Tình cảm ấm áp, gần gũi và thiện chí dành cho người khác.",
+                      mental: "Suy nghĩ bao dung, dễ dàng đón nhận sự khác biệt của mọi người.",
+                      physical: "Ánh mắt dịu dàng, nụ cười ấm áp, cử chỉ mềm mại.",
+                      behavior: "Chủ động chào hỏi, quan tâm hỏi han và tạo không khí hòa đồng.",
+                      advice: "Sự thân thiện của bạn chính là cầu nối gắn kết mọi người lại với nhau." },
+                    { midEn: "Adoration", midVi: "Ngưỡng mộ", outEn: "Appreciative", outVi: "Quý mến",
+                      desc: "Sự trân trọng sâu sắc đối với phẩm chất, tài năng hoặc vẻ đẹp tâm hồn của ai đó.",
+                      mental: "Tập trung vào những điểm sáng và giá trị tốt đẹp của đối phương.",
+                      physical: "Nét mặt rạng rỡ, ánh nhìn đầy thiện cảm và tôn trọng.",
+                      behavior: "Dành lời khen ngợi chân thành và học hỏi những điều hay từ họ.",
+                      advice: "Đừng ngần ngại bày tỏ sự ngưỡng mộ của bạn để tiếp thêm động lực cho họ." },
+                    { midEn: "Connected", midVi: "Gắn kết", outEn: "Intimate", outVi: "Thân tình",
+                      desc: "Cảm giác đồng điệu sâu sắc về tâm hồn, thấu hiểu nhau mà không cần nhiều lời.",
+                      mental: "Cảm thấy mình thuộc về nhau, được thấu hiểu và chấp nhận trọn vẹn.",
+                      physical: "Cơ thể thả lỏng hoàn toàn khi ở cạnh nhau, ánh mắt giao hòa.",
+                      behavior: "Tâm sự những điều sâu kín nhất, dành thời gian chất lượng bên nhau.",
+                      advice: "Nuôi dưỡng sự gắn kết này bằng sự lắng nghe không phán xét." },
+                    { midEn: "Caring", midVi: "Quan tâm", outEn: "Compassionate", outVi: "Trắc ẩn",
+                      desc: "Tình yêu thương đi kèm mong muốn sẻ chia, xoa dịu nỗi đau của người khác.",
+                      mental: "Đặt mình vào vị trí của người khác để thấu cảm sâu sắc.",
+                      physical: "Vùng ngực ấm áp, giọng nói nhẹ nhàng, cử chỉ ân cần.",
+                      behavior: "Lắng nghe kiên nhẫn, hỗ trợ thiết thực khi người khác gặp khó khăn.",
+                      advice: "Lòng trắc ẩn giúp chữa lành cả người trao đi lẫn người nhận lại." }
+                ]
+            },
+            {
+                id: "peaceful",
+                coreEn: "Peaceful",
+                coreVi: "Bình yên",
+                needMet: true,
+                colorCore: "#f43f5e",
+                colorMid: "#fb7185",
+                colorOuter: "#fecdd3",
+                textColor: "#1e293b",
+                items: [
+                    { midEn: "Content", midVi: "Hài lòng", outEn: "Satisfied", outVi: "Thỏa mãn",
+                      desc: "Cảm giác đủ đầy, không còn đòi hỏi hay chạy theo những thứ bên ngoài.",
+                      mental: "Tâm trí tĩnh tại, trân trọng thực tại ngay lúc này.",
+                      physical: "Hơi thở chậm rãi, cơ thể thư giãn hoàn toàn, nét mặt an nhiên.",
+                      behavior: "Tận hưởng cuộc sống chậm rãi, không vội vã hay so đo.",
+                      advice: "Biết đủ chính là cội nguồn của hạnh phúc bền vững nhất." },
+                    { midEn: "Relaxed", midVi: "Thư giãn", outEn: "Serene", outVi: "Thanh thản",
+                      desc: "Trạng thái buông bỏ mọi căng thẳng, lo âu, để tâm trí và cơ thể được nghỉ ngơi.",
+                      mental: "Suy nghĩ nhẹ nhàng như mây trôi, không bị cuốn vào vòng xoáy công việc.",
+                      physical: "Các nhóm cơ thả lỏng hoàn toàn, nhịp tim chậm và đều.",
+                      behavior: "Tận hưởng không gian yên tĩnh, hít thở khí trời hoặc nghe nhạc nhẹ.",
+                      advice: "Dành thời gian thư giãn đều đặn giúp bạn phục hồi sức khỏe toàn diện." },
+                    { midEn: "Tranquil", midVi: "Tĩnh lặng", outEn: "Calm", outVi: "Điềm đạm",
+                      desc: "Sự bình tĩnh sâu lắng bên trong ngay cả khi xung quanh có nhiều biến động.",
+                      mental: "Tâm trí phẳng lặng như mặt hồ, quan sát mọi việc một cách khách quan.",
+                      physical: "Hơi thở sâu từ bụng, giọng nói nhỏ nhẹ, cử chỉ khoan thai.",
+                      behavior: "Giữ được cái đầu lạnh, giúp xoa dịu sự căng thẳng của người khác.",
+                      advice: "Sự điềm đạm là siêu năng lực giúp bạn vượt qua mọi cơn bão cảm xúc." },
+                    { midEn: "Harmonious", midVi: "Hài hòa", outEn: "Balanced", outVi: "Cân bằng",
+                      desc: "Cảm giác mọi khía cạnh trong cuộc sống và nội tâm đang hòa quyện nhịp nhàng.",
+                      mental: "Không có sự giằng xé nội tâm, lý trí và cảm xúc đồng thuận.",
+                      physical: "Cơ thể khỏe khoắn, tràn đầy sinh khí nhưng vẫn rất nhẹ nhàng.",
+                      behavior: "Sắp xếp công việc và cuộc sống hợp lý, ứng xử hài hòa với mọi người.",
+                      advice: "Lắng nghe cơ thể và cảm xúc mỗi ngày để giữ vững nhịp điệu cân bằng này." }
+                ]
+            },
+
+            // ================= NỬA TRÁI: NHU CẦU CHƯA ĐƯỢC ĐÁP ỨNG (6 NHÓM) =================
+            {
+                id: "ashamed",
+                coreEn: "Ashamed",
+                coreVi: "Xấu hổ",
+                needMet: false,
+                colorCore: "#d97706",
+                colorMid: "#f59e0b",
+                colorOuter: "#fde68a",
+                textColor: "#1e293b",
+                items: [
+                    { midEn: "Humiliation", midVi: "Bẽ mặt", outEn: "Flustered", outVi: "Lúng túng",
+                      desc: "Cảm giác mất thể diện hoặc bối rối khi sai sót của bản thân bị người khác chứng kiến.",
+                      mental: "Tâm trí rối bời, chỉ muốn tìm cách che giấu hoặc thoát khỏi tình huống ngay.",
+                      physical: "Mặt nóng bừng, đỏ tai, tim đập nhanh, tay chân lóng ngóng.",
+                      behavior: "Nói lắp bắp, tránh giao tiếp bằng mắt, cười gượng gạo.",
+                      advice: "Ai cũng có lúc mắc sai lầm; hãy hít thở sâu và tự bao dung với chính mình." },
+                    { midEn: "Embarrassed", midVi: "Ngượng ngùng", outEn: "Mortified", outVi: "Ngượng chín người",
+                      desc: "Sự khó xử sâu sắc khi hành động của mình không phù hợp với kỳ vọng xã hội.",
+                      mental: "Tự trách bản thân quá mức, phóng đại ánh nhìn đánh giá của người khác.",
+                      physical: "Cơ thể thu mình lại, cúi đầu, cảm giác bồn chồn khó chịu ở bụng.",
+                      behavior: "Thu mình vào góc, im lặng hoặc vội vàng rời khỏi đám đông.",
+                      advice: "Người khác thường quên sự việc nhanh hơn bạn nghĩ rất nhiều. Hãy thả lỏng!" },
+                    { midEn: "Guilty", midVi: "Tội lỗi", outEn: "Regretful", outVi: "Hối tiếc",
+                      desc: "Cảm giác day dứt khi nhận ra hành động của mình đã gây tổn thương hoặc trái với giá trị bản thân.",
+                      mental: "Liên tục suy nghĩ 'Giá như mình đã làm khác đi...', tự dằn vặt.",
+                      physical: "Ngực nặng trĩu, thở dài, mệt mỏi và thiếu năng lượng.",
+                      behavior: "Thu mình lại, tìm cách bù đắp hoặc xin lỗi để chuộc lại lỗi lầm.",
+                      advice: "Chuyển hóa cảm giác tội lỗi thành hành động xin lỗi chân thành và bài học trưởng thành." },
+                    { midEn: "Awkward", midVi: "Gượng gạo", outEn: "Self-conscious", outVi: "Tự ti",
+                      desc: "Cảm giác mất tự nhiên, quá để ý đến từng cử chỉ, lời nói của bản thân trước người khác.",
+                      mental: "Lo sợ bị đánh giá, cảm thấy mình kém cỏi hoặc lạc lõng.",
+                      physical: "Cơ thể cứng đờ, nụ cười thiếu tự nhiên, hay khoanh tay hoặc chạm mặt.",
+                      behavior: "Ít dám thể hiện quan điểm thật, cố gắng làm vừa lòng người xung quanh.",
+                      advice: "Tập trung sự chú ý ra bên ngoài để lắng nghe người khác thay vì soi xét bản thân." }
+                ]
+            },
+            {
+                id: "sad",
+                coreEn: "Sad",
+                coreVi: "Buồn bã",
+                needMet: false,
+                colorCore: "#ca8a04",
+                colorMid: "#eab308",
+                colorOuter: "#fef08a",
+                textColor: "#1e293b",
+                items: [
+                    { midEn: "Unhappy", midVi: "Không vui", outEn: "Disappointed", outVi: "Thất vọng",
+                      desc: "Cảm giác hụt hẫng khi thực tế diễn ra không như kỳ vọng hoặc mong ước.",
+                      mental: "Suy nghĩ chùng xuống, mất đi sự hào hứng ban đầu.",
+                      physical: "Nét mặt trầm lắng, khóe miệng trĩu xuống, thở dài.",
+                      behavior: "Ít nói hơn bình thường, muốn ở một mình để suy ngẫm.",
+                      advice: "Chấp nhận nỗi thất vọng và điều chỉnh lại kỳ vọng cho phù hợp với thực tế." },
+                    { midEn: "Grief & Sorrow", midVi: "Đau buồn", outEn: "Heartbroken", outVi: "Tan nát cõi lòng",
+                      desc: "Nỗi đau sâu sắc trước sự mất mát, chia ly hoặc đổ vỡ một điều vô cùng quý giá.",
+                      mental: "Tâm trí trống rỗng hoặc tràn ngập ký ức, khó tập trung vào hiện tại.",
+                      physical: "Thắt nghẹn ở cổ họng và lồng ngực, rơi nước mắt, cơ thể rã rời.",
+                      behavior: "Khóc, thu mình lại, cần sự vỗ về và hiện diện lặng lẽ của người thân.",
+                      advice: "Cho phép bản thân được khóc và trải qua quá trình chữa lành tự nhiên, đừng kìm nén." },
+                    { midEn: "Pain & Hurt", midVi: "Tổn thương", outEn: "Despair", outVi: "Tuyệt vọng",
+                      desc: "Cảm giác đau đớn tinh thần sâu sắc và mất phương hướng khi không thấy lối thoát.",
+                      mental: "Suy nghĩ bi quan, cảm thấy bất lực trước hoàn cảnh hiện tại.",
+                      physical: "Cơ thể nặng nề, kiệt sức, mất ngủ hoặc chán ăn.",
+                      behavior: "Từ bỏ nỗ lực, ngại giao tiếp và đóng cửa lòng với mọi người.",
+                      advice: "Hãy tìm kiếm sự lắng nghe từ bạn bè, người thân hoặc chuyên gia tâm lý." },
+                    { midEn: "Depressed", midVi: "Trầm buồn", outEn: "Hopeless", outVi: "Vô vọng",
+                      desc: "Trạng thái u uất kéo dài, thiếu vắng niềm vui và động lực sống.",
+                      mental: "Mọi thứ xung quanh trở nên xám xịt, thiếu ý nghĩa.",
+                      physical: "Mệt mỏi triền miên, cử động chậm chạp, ánh mắt thiếu sức sống.",
+                      behavior: "Ngại ra ngoài, giảm hứng thú với các sở thích từng yêu thích.",
+                      advice: "Bắt đầu từ những bước chăm sóc bản thân nhỏ nhất và kết nối với người tin cậy." }
+                ]
+            },
+            {
+                id: "surprised",
+                coreEn: "Surprised",
+                coreVi: "Bất ngờ",
+                needMet: false,
+                colorCore: "#65a30d",
+                colorMid: "#84cc16",
+                colorOuter: "#d9f99d",
+                textColor: "#1e293b",
+                items: [
+                    { midEn: "Overwhelmed", midVi: "Choáng ngợp", outEn: "Stressed", outVi: "Căng thẳng",
+                      desc: "Cảm giác quá tải khi có quá nhiều thông tin, áp lực hoặc cảm xúc ập đến cùng lúc.",
+                      mental: "Đầu óc quay cuồng, không biết nên bắt đầu giải quyết từ đâu.",
+                      physical: "Thở nông và nhanh, căng cứng vùng cổ vai gáy, đau đầu nhẹ.",
+                      behavior: "Dễ cáu gắt, làm việc kém hiệu quả hoặc muốn buông xuôi tất cả.",
+                      advice: "Dừng lại 5 phút, hít thở sâu và chia nhỏ công việc thành từng bước một." },
+                    { midEn: "Startled", midVi: "Giật mình", outEn: "Stunned", outVi: "Sững sờ",
+                      desc: "Phản ứng bàng hoàng tức thì trước một sự kiện đột ngột, ngoài dự đoán.",
+                      mental: "Tâm trí tạm thời 'đóng băng' trong vài giây để tiếp nhận cú sốc.",
+                      physical: "Mắt mở to, cơ thể giật nhẹ, nhịp tim tăng vọt đột ngột.",
+                      behavior: "Đứng sững lại, im lặng hoặc thốt lên câu cảm thán.",
+                      advice: "Cho bản thân thời gian để định thần và đánh giá lại tình hình một cách bình tĩnh." },
+                    { midEn: "Distracted", midVi: "Phân tâm", outEn: "Preoccupied", outVi: "Bận tâm",
+                      desc: "Tâm trí bị kéo đi bởi những suy nghĩ ngổn ngang, không thể tập trung vào hiện tại.",
+                      mental: "Suy nghĩ nhảy từ việc này sang việc khác, thiếu sự kết nối.",
+                      physical: "Ánh mắt lơ đãng, hay thở dài hoặc gõ tay chân vô thức.",
+                      behavior: "Hay quên chi tiết, trả lời chậm hoặc bỏ lỡ thông tin người khác nói.",
+                      advice: "Ghi ra giấy những điều đang làm bạn bận tâm để giải phóng bộ nhớ tạm thời." },
+                    { midEn: "Astonished", midVi: "Kinh ngạc", outEn: "Shocked", outVi: "Sốc",
+                      desc: "Sự ngạc nhiên cực độ trước một điều hoàn toàn trái ngược với niềm tin vốn có.",
+                      mental: "Khó tin vào những gì đang diễn ra, cần thời gian để chấp nhận sự thật.",
+                      physical: "Cơ thể lạnh toát hoặc cứng đờ, hơi thở ngắt quãng.",
+                      behavior: "Im lặng kéo dài, hỏi đi hỏi lại để xác nhận thông tin.",
+                      advice: "Tìm một không gian yên tĩnh và người đồng hành đáng tin cậy để ổn định tinh thần." }
+                ]
+            },
+            {
+                id: "afraid",
+                coreEn: "Afraid",
+                coreVi: "Sợ hãi",
+                needMet: false,
+                colorCore: "#0284c7",
+                colorMid: "#0ea5e9",
+                colorOuter: "#bae6fd",
+                textColor: "#0f172a",
+                items: [
+                    { midEn: "Scared", midVi: "Hoảng sợ", outEn: "Terrified", outVi: "Kinh hoàng",
+                      desc: "Nỗi sợ hãi mãnh liệt khi cảm thấy sự an toàn của bản thân đang bị đe dọa trực tiếp.",
+                      mental: "Bản năng sinh tồn kích hoạt mạnh mẽ, chỉ tập trung vào mối nguy hiểm.",
+                      physical: "Tim đập thình thịch, toát mồ hôi lạnh, chân tay run rẩy.",
+                      behavior: "Tìm nơi trú ẩn, né tránh hoặc kêu cứu.",
+                      advice: "Ưu tiên đảm bảo an toàn thể chất trước, sau đó dùng kỹ thuật thở chậm để trấn an." },
+                    { midEn: "Vulnerable", midVi: "Dễ tổn thương", outEn: "Helpless", outVi: "Bất lực",
+                      desc: "Cảm giác mỏng manh, không có khả năng tự bảo vệ hoặc thay đổi tình huống.",
+                      mental: "Cảm thấy nhỏ bé, thiếu chỗ dựa và sợ bị làm đau thêm.",
+                      physical: "Cơ thể co cụm, giọng nói run rẩy, mắt ngấn lệ.",
+                      behavior: "Thu mình phòng thủ hoặc tìm kiếm sự che chở từ người khác.",
+                      advice: "Dám thừa nhận sự dễ tổn thương là bước đầu tiên để nhận được sự giúp đỡ chân thành." },
+                    { midEn: "Anxious", midVi: "Lo âu", outEn: "Worried", outVi: "Lo lắng",
+                      desc: "Sự bất an, bồn chồn về những rủi ro có thể xảy ra trong tương lai.",
+                      mental: "Liên tục vẽ ra các kịch bản xấu nhất trong đầu ('Nếu như... thì sao?').",
+                      physical: "Bồn chồn đứng ngồi không yên, tức ngực nhẹ, khó ngủ.",
+                      behavior: "Kiểm tra mọi thứ liên tục, hỏi ý kiến nhiều người để tìm sự trấn an.",
+                      advice: "Phân biệt rõ điều gì nằm trong tầm kiểm soát và điều gì không để tập trung hành động." },
+                    { midEn: "Insecure", midVi: "Bất an", outEn: "Suspicious", outVi: "Nghi ngờ",
+                      desc: "Cảm giác thiếu niềm tin vào sự an toàn của bản thân hoặc lòng trung thực của người khác.",
+                      mental: "Luôn ở trạng thái cảnh giác, dò xét động cơ của mọi người xung quanh.",
+                      physical: "Ánh mắt dè chừng, cơ thể căng cứng, khó thư giãn.",
+                      behavior: "Giữ khoảng cách, kiểm soát hoặc thăm dò đối phương.",
+                      advice: "Giao tiếp thẳng thắn để làm rõ hiểu lầm thay vì suy diễn trong im lặng." }
+                ]
+            },
+            {
+                id: "disgusted",
+                coreEn: "Disgusted",
+                coreVi: "Chán ghét",
+                needMet: false,
+                colorCore: "#7c3aed",
+                colorMid: "#8b5cf6",
+                colorOuter: "#ddd6fe",
+                textColor: "#1e1b4b",
+                items: [
+                    { midEn: "Contempt", midVi: "Khinh miệt", outEn: "Hateful", outVi: "Căm ghét",
+                      desc: "Cảm giác phản đối gay gắt, coi thường hành vi hoặc giá trị đi ngược lại đạo đức.",
+                      mental: "Đánh giá tiêu cực mạnh mẽ, tạo ra ranh giới rạch ròi với đối tượng.",
+                      physical: "Nhíu mày, nhếch mép, cơ thể quay đi hướng khác.",
+                      behavior: "Chỉ trích gay gắt, tẩy chay hoặc cắt đứt hoàn toàn liên hệ.",
+                      advice: "Nhận diện nhu cầu cốt lõi về sự tôn trọng và công bằng đang bị vi phạm bên trong bạn." },
+                    { midEn: "Repulsive", midVi: "Ghê tởm", outEn: "Nauseous", outVi: "Buồn nôn",
+                      desc: "Phản ứng bài xích mạnh mẽ cả về thể chất lẫn tinh thần trước điều độc hại, ô uế.",
+                      mental: "Tâm trí muốn loại bỏ ngay lập tức hình ảnh hoặc sự việc gây khó chịu.",
+                      physical: "Cồn cào dạ dày, nhăn mũi, rùng mình.",
+                      behavior: "Lùi lại phía sau, che mặt hoặc rời khỏi hiện trường ngay lập tức.",
+                      advice: "Đây là cơ chế tự bảo vệ tự nhiên giúp bạn tránh xa những yếu tố độc hại." },
+                    { midEn: "Apathetic", midVi: "Thờ ơ", outEn: "Bored", outVi: "Chán nản",
+                      desc: "Trạng thái thiếu hứng thú, cảm thấy môi trường xung quanh tẻ nhạt và vô nghĩa.",
+                      mental: "Tâm trí trì trệ, thiếu sự kích thích và mục tiêu rõ ràng.",
+                      physical: "Ngáp dài, cơ thể uể oải, chống cằm, ánh mắt vô định.",
+                      behavior: "Lướt điện thoại vô thức, trì hoãn công việc, ngại tham gia.",
+                      advice: "Thay đổi không gian, vận động nhẹ hoặc tìm một thử thách mới để đánh thức trí não." },
+                    { midEn: "Averse", midVi: "Ác cảm", outEn: "Reluctant", outVi: "Miễn cưỡng",
+                      desc: "Sự không muốn tiếp cận, né tránh làm một việc đi ngược lại mong muốn tự nhiên.",
+                      mental: "Cảm thấy bị ép buộc, mất đi quyền tự chủ của bản thân.",
+                      physical: "Cơ thể nặng nề, bước chân chậm chạp, thở dài trước khi làm.",
+                      behavior: "Trì hoãn đến phút chót, làm qua loa cho xong chuyện.",
+                      advice: "Tìm hiểu lý do thực sự khiến bạn kháng cự và thương lượng lại cách thực hiện." }
+                ]
+            },
+            {
+                id: "angry",
+                coreEn: "Angry",
+                coreVi: "Tức giận",
+                needMet: false,
+                colorCore: "#e11d48",
+                colorMid: "#f43f5e",
+                colorOuter: "#fecdd3",
+                textColor: "#1e293b",
+                items: [
+                    { midEn: "Frustrated", midVi: "Bực bội", outEn: "Aggravated", outVi: "Bực tức",
+                      desc: "Cảm giác khó chịu tích tụ khi nỗ lực của bạn liên tục gặp trở ngại hoặc không được thấu hiểu.",
+                      mental: "Suy nghĩ nóng nảy, cảm thấy bất công hoặc bị cản trở.",
+                      physical: "Nghiến chặt răng, nhíu mày, mặt nóng lên, thở mạnh.",
+                      behavior: "Nói giọng gắt gỏng, mất kiên nhẫn, vung tay hoặc bỏ dở việc.",
+                      advice: "Tạm rời khỏi tình huống 10 phút để hạ nhiệt trước khi trao đổi tiếp." },
+                    { midEn: "Annoyed", midVi: "Khó chịu", outEn: "Irritated", outVi: "Cáu kỉnh",
+                      desc: "Sự bực mình nhẹ trước những tác nhân quấy rầy lặp đi lặp lại.",
+                      mental: "Giảm khả năng chịu đựng, dễ để ý đến lỗi nhỏ của người khác.",
+                      physical: "Căng cơ hàm, thở hắt ra, cử chỉ thiếu kiên nhẫn.",
+                      behavior: "Trả lời cộc lốc, tỏ thái độ không hài lòng rõ rệt.",
+                      advice: "Nói rõ ranh giới và mong muốn của bạn một cách bình tĩnh ngay từ sớm." },
+                    { midEn: "Envious", midVi: "Ghen tị", outEn: "Jealous", outVi: "Đố kỵ",
+                      desc: "Cảm giác không vui khi thấy người khác sở hữu điều mình khao khát hoặc sợ mất đi sự quan tâm.",
+                      mental: "So sánh bản thân với người khác, cảm thấy mình thua kém hoặc bị đe dọa.",
+                      physical: "Tức ngực, cồn cào khó chịu trong bụng, ánh mắt soi mói.",
+                      behavior: "Lạnh nhạt, nói lời mỉa mai hoặc tìm cách hạ thấp thành quả của người khác.",
+                      advice: "Nhìn nhận sự ghen tị như một tín hiệu chỉ ra điều bạn thực sự khao khát cho chính mình." },
+                    { midEn: "Mad", midVi: "Nổi giận", outEn: "Furious", outVi: "Phẫn nộ",
+                      desc: "Cơn giận dữ bùng phát mạnh mẽ khi cảm thấy bị xúc phạm hoặc chà đạp nghiêm trọng.",
+                      mental: "Mất bình tĩnh, chỉ muốn phản công hoặc trút bỏ cơn giận ngay lập tức.",
+                      physical: "Tim đập dồn dập, huyết áp tăng, nắm chặt tay, giọng nói lớn.",
+                      behavior: "Quát tháo, tranh cãi gay gắt hoặc đập bàn ghế.",
+                      advice: "Tuyệt đối không đưa ra quyết định hay lời nói sát thương lúc đang phẫn nộ." }
+                ]
+            }
+        ];
+
+        // Làm phẳng danh sách 48 ô cảm xúc (12 nhóm x 4 nhánh) để tính toán góc quay chính xác
+        const SEGMENTS = [];
+        WHEEL_DATA.forEach(group => {
+            group.items.forEach(item => {
+                SEGMENTS.push({
+                    groupId: group.id,
+                    coreEn: group.coreEn,
+                    coreVi: group.coreVi,
+                    needMet: group.needMet,
+                    colorCore: group.colorCore,
+                    colorMid: group.colorMid,
+                    colorOuter: group.colorOuter,
+                    textColor: group.textColor,
+                    ...item
+                });
+            });
+        });
+
+        // Biến trạng thái
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+        const pointerEl = document.getElementById('wheelPointer');
+        
+        let currentRotation = 0; // Góc quay hiện tại (radian)
+        let isSpinning = false;
+        let selectedIndex = 0; // Mặc định chọn ô đầu tiên (Tự tin / Điềm tĩnh)
+        let soundEnabled = true;
+        let audioCtx = null;
+        let lastTickIndex = -1;
+        let historyItems = [];
+
+        // Khởi tạo Web Audio API tạo tiếng "tạch tạch" khi kim lướt qua các ô
+        function playTickSound() {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(650, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(180, audioCtx.currentTime + 0.03);
+                
+                gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.03);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.035);
+            } catch (e) {
+                // Bỏ qua lỗi âm thanh nếu trình duyệt chặn
+            }
+        }
+
+        // Âm thanh chúc mừng nhẹ khi dừng lại
+        function playWinSound() {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                const notes = [523.25, 659.25, 783.99]; // C5, E5, G5
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.07);
+                    gain.gain.setValueAtTime(0.1, audioCtx.currentTime + idx * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.07 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(audioCtx.currentTime + idx * 0.07);
+                    osc.stop(audioCtx.currentTime + idx * 0.07 + 0.36);
+                });
+            } catch (e) {}
+        }
+
+        // Điều chỉnh kích thước Canvas sắc nét theo màn hình Retina / Mobile
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            const size = container.clientWidth;
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawWheel();
+        }
+
+        // Vẽ toàn bộ bánh xe 3 vòng đồng tâm
+        function drawWheel() {
+            const size = canvas.clientWidth;
+            const cx = size / 2;
+            const cy = size / 2;
+            const maxRadius = size * 0.485;
+            
+            // Bán kính các vòng đồng tâm
+            const rCore = maxRadius * 0.36;  // Vòng trong cùng (12 cảm xúc cốt lõi)
+            const rMid = maxRadius * 0.69;   // Vòng giữa (48 cảm xúc nhánh)
+            const rOuter = maxRadius;        // Vòng ngoài cùng (48 sắc thái chi tiết)
+
+            ctx.clearRect(0, 0, size, size);
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            // Bắt đầu từ đỉnh 12 giờ (-PI/2) + góc quay hiện tại
+            ctx.rotate(-Math.PI / 2 + currentRotation);
+
+            const totalSegs = SEGMENTS.length; // 48 ô
+            const segAngle = (Math.PI * 2) / totalSegs;
+
+            // 1. Vẽ 48 ô vòng ngoài & vòng giữa
+            for (let i = 0; i < totalSegs; i++) {
+                const seg = SEGMENTS[i];
+                const startAngle = i * segAngle;
+                const endAngle = startAngle + segAngle;
+                const isSelected = (i === selectedIndex && !isSpinning);
+
+                // Vòng ngoài (Outer ring)
+                ctx.beginPath();
+                ctx.arc(0, 0, rOuter, startAngle, endAngle);
+                ctx.arc(0, 0, rMid, endAngle, startAngle, true);
+                ctx.closePath();
+                ctx.fillStyle = isSelected ? "#ffffff" : seg.colorOuter;
+                ctx.fill();
+                ctx.lineWidth = isSelected ? 2.5 : 0.8;
+                ctx.strokeStyle = isSelected ? "#0f172a" : "rgba(15, 23, 42, 0.25)";
+                ctx.stroke();
+
+                // Vòng giữa (Middle ring)
+                ctx.beginPath();
+                ctx.arc(0, 0, rMid, startAngle, endAngle);
+                ctx.arc(0, 0, rCore, endAngle, startAngle, true);
+                ctx.closePath();
+                ctx.fillStyle = isSelected ? "#fef3c7" : seg.colorMid;
+                ctx.fill();
+                ctx.lineWidth = isSelected ? 2.5 : 0.8;
+                ctx.strokeStyle = isSelected ? "#0f172a" : "rgba(15, 23, 42, 0.25)";
+                ctx.stroke();
+
+                // Vẽ chữ hướng tâm cho vòng ngoài và vòng giữa
+                drawRadialText(seg.outVi, (rMid + rOuter) / 2, startAngle + segAngle / 2, seg.textColor, size * 0.0175, isSelected);
+                drawRadialText(seg.midVi, (rCore + rMid) / 2, startAngle + segAngle / 2, seg.textColor, size * 0.0185, isSelected);
+            }
+
+            // 2. Vẽ 12 múi vòng trong cùng (Cảm xúc cốt lõi)
+            const totalGroups = WHEEL_DATA.length; // 12 nhóm
+            const groupAngle = (Math.PI * 2) / totalGroups;
+
+            for (let g = 0; g < totalGroups; g++) {
+                const group = WHEEL_DATA[g];
+                const startAngle = g * groupAngle;
+                const endAngle = startAngle + groupAngle;
+
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, rCore, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = group.colorCore;
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = "#1e293b";
+                ctx.stroke();
+
+                // Vẽ tên nhóm cốt lõi
+                drawRadialText(group.coreVi.toUpperCase(), rCore * 0.62, startAngle + groupAngle / 2, "#ffffff", size * 0.021, true);
+            }
+
+            // 3. Đường phân chia trục dọc giữa 2 nửa bánh xe (Đáp ứng vs Chưa đáp ứng)
+            ctx.beginPath();
+            ctx.moveTo(0, -maxRadius - 4);
+            ctx.lineTo(0, maxRadius + 4);
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "#0f172a";
+            ctx.stroke();
+
+            // Tâm bánh xe
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.032, 0, Math.PI * 2);
+            ctx.fillStyle = "#0f172a";
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.015, 0, Math.PI * 2);
+            ctx.fillStyle = "#f8fafc";
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // Hàm hỗ trợ vẽ chữ chạy theo bán kính và tự động lật chiều cho dễ đọc
+        function drawRadialText(text, radius, angle, color, fontSize, isBold) {
+            ctx.save();
+            ctx.rotate(angle);
+            ctx.translate(radius, 0);
+
+            // Tính góc thực tế trên màn hình để lật chữ không bị lộn ngược
+            const screenAngle = (angle - Math.PI / 2 + currentRotation) % (Math.PI * 2);
+            const normalized = (screenAngle + Math.PI * 2) % (Math.PI * 2);
+            if (normalized > Math.PI / 2 && normalized < (3 * Math.PI) / 2) {
+                ctx.rotate(Math.PI);
+            }
+
+            ctx.fillStyle = color;
+            ctx.font = `${isBold ? '700' : '600'} ${Math.max(8, fontSize)}px Inter, sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(text, 0, 0);
+            ctx.restore();
+        }
+
+        // Tính chỉ số ô đang nằm ngay dưới kim chỉ thị ở đỉnh 12 giờ
+        function getIndexAtPointer(rotation) {
+            const totalSegs = SEGMENTS.length;
+            const segAngle = (Math.PI * 2) / totalSegs;
+            // Kim ở đỉnh 12 giờ tương ứng góc 0 trong hệ tọa độ đã xoay -PI/2
+            const normalizedRot = ((-rotation) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+            return Math.floor(normalizedRot / segAngle) % totalSegs;
+        }
+
+        // Xử lý quay bánh xe ngẫu nhiên với hiệu ứng giảm tốc mượt mà
+        function spinWheel() {
+            if (isSpinning) return;
+            isSpinning = true;
+            spinBtn.disabled = true;
+            spinBtn.querySelector('span').textContent = "ĐANG QUAY...";
+
+            // Số vòng quay ngẫu nhiên (5 đến 9 vòng) + góc lẻ ngẫu nhiên
+            const extraSpins = (5 + Math.random() * 4) * Math.PI * 2;
+            const randomOffset = Math.random() * Math.PI * 2;
+            const startRotation = currentRotation;
+            const targetRotation = startRotation + extraSpins + randomOffset;
+            
+            const duration = 4200; // 4.2 giây
+            const startTime = performance.now();
+
+            function animate(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                
+                // Hàm Ease-out Quintic giúp bánh xe quay nhanh lúc đầu và dừng lại cực kỳ tự nhiên
+                const easeOut = 1 - Math.pow(1 - progress, 5);
+                currentRotation = startRotation + (targetRotation - startRotation) * easeOut;
+
+                // Kiểm tra khi kim lướt qua ranh giới ô mới để phát tiếng tạch & rung kim
+                const currentIdx = getIndexAtPointer(currentRotation);
+                if (currentIdx !== lastTickIndex) {
+                    lastTickIndex = currentIdx;
+                    playTickSound();
+                    pointerEl.style.transform = 'translateX(-50%) rotate(-14deg)';
+                    setTimeout(() => {
+                        pointerEl.style.transform = 'translateX(-50%) rotate(0deg)';
+                    }, 45);
+                }
+
+                drawWheel();
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    isSpinning = false;
+                    spinBtn.disabled = false;
+                    spinBtn.querySelector('span').textContent = "QUAY BÁNH XE";
+                    selectedIndex = getIndexAtPointer(currentRotation);
+                    drawWheel();
+                    playWinSound();
+                    updateResultUI(SEGMENTS[selectedIndex], true);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Cập nhật giao diện mô tả chi tiết cảm xúc được chọn
+        function updateResultUI(seg, addToHistory = false) {
+            const card = document.getElementById('resultCard');
+            const headerBg = document.getElementById('resultHeaderBg');
+            const needBadge = document.getElementById('needBadge');
+            const categoryBadge = document.getElementById('categoryBadge');
+            const insightBox = document.getElementById('needInsightBox');
+
+            // Hiệu ứng nảy nhẹ khi cập nhật
+            card.classList.remove('result-card-active');
+            void card.offsetWidth;
+            card.classList.add('result-card-active');
+
+            headerBg.style.backgroundColor = seg.colorCore;
+            
+            if (seg.needMet) {
+                needBadge.textContent = "✨ Nhu cầu được đáp ứng";
+                insightBox.className = "rounded-2xl p-4 bg-emerald-50 border border-emerald-200/80";
+                insightBox.querySelector('h4').className = "text-xs font-bold uppercase tracking-wider text-emerald-800 mb-1 flex items-center gap-1.5";
+                document.getElementById('emotionAdvice').className = "text-xs sm:text-sm text-emerald-900 leading-relaxed";
+            } else {
+                needBadge.textContent = "⚡ Nhu cầu chưa được đáp ứng";
+                insightBox.className = "rounded-2xl p-4 bg-rose-50 border border-rose-200/80";
+                insightBox.querySelector('h4').className = "text-xs font-bold uppercase tracking-wider text-rose-800 mb-1 flex items-center gap-1.5";
+                document.getElementById('emotionAdvice').className = "text-xs sm:text-sm text-rose-900 leading-relaxed";
+            }
+
+            categoryBadge.textContent = `Cốt lõi: ${seg.coreVi} (${seg.coreEn})`;
+            document.getElementById('emotionVi').textContent = `${seg.midVi} • ${seg.outVi}`;
+            document.getElementById('emotionEn').textContent = `(${seg.midEn} / ${seg.outEn})`;
+            document.getElementById('emotionSub').innerHTML = `Nhóm cảm xúc: <b>${seg.coreVi}</b> → <b>${seg.midVi}</b> → <b>${seg.outVi}</b>`;
+            
+            document.getElementById('emotionDesc').textContent = seg.desc;
+            document.getElementById('signMental').textContent = seg.mental;
+            document.getElementById('signPhysical').textContent = seg.physical;
+            document.getElementById('signBehavior').textContent = seg.behavior;
+            document.getElementById('emotionAdvice').textContent = seg.advice;
+
+            // Cập nhật URL parameter (Deep Link) để khi copy link gửi lên Facebook sẽ mở đúng cảm xúc này
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.set('emotion', seg.outEn.toLowerCase());
+                window.history.replaceState({}, '', url);
+            } catch (e) {}
+
+            if (addToHistory) {
+                addHistoryTag(seg);
+            }
+        }
+
+        // Hiển thị thông báo Toast mượt mà
+        let toastTimer = null;
+        function showToast(msg, icon = '✅') {
+            const toast = document.getElementById('toastNotification');
+            document.getElementById('toastMsg').textContent = msg;
+            document.getElementById('toastIcon').textContent = icon;
+            toast.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-2');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
+            }, 3200);
+        }
+
+        // Vẽ và tải xuống Ảnh Thẻ Kết Quả (tỷ lệ 1200x1200 sắc nét chuẩn đăng bài Facebook)
+        function downloadResultCardImage() {
+            const seg = SEGMENTS[selectedIndex];
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = 1080;
+            exportCanvas.height = 1080;
+            const eCtx = exportCanvas.getContext('2d');
+
+            // Nền tổng thể
+            eCtx.fillStyle = '#f8fafc';
+            eCtx.fillRect(0, 0, 1080, 1080);
+
+            // Phần Header màu cảm xúc
+            eCtx.fillStyle = seg.colorCore;
+            eCtx.beginPath();
+            eCtx.roundRect(48, 48, 984, 310, 36);
+            eCtx.fill();
+
+            // Nhãn trạng thái nhu cầu
+            eCtx.fillStyle = 'rgba(0,0,0,0.22)';
+            eCtx.beginPath();
+            eCtx.roundRect(88, 84, 380, 44, 22);
+            eCtx.fill();
+
+            eCtx.fillStyle = '#ffffff';
+            eCtx.font = 'bold 20px Inter, sans-serif';
+            eCtx.fillText(seg.needMet ? '✨ NHU CẦU ĐƯỢC ĐÁP ỨNG' : '⚡ NHU CẦU CHƯA ĐƯỢC ĐÁP ỨNG', 110, 113);
+
+            // Nhóm cốt lõi
+            eCtx.font = '600 24px Inter, sans-serif';
+            eCtx.fillStyle = 'rgba(255,255,255,0.92)';
+            eCtx.fillText(`Cảm xúc cốt lõi: ${seg.coreVi} (${seg.coreEn})`, 88, 175);
+
+            // Tên cảm xúc lớn
+            eCtx.font = '800 58px Inter, sans-serif';
+            eCtx.fillStyle = '#ffffff';
+            eCtx.fillText(`${seg.midVi} • ${seg.outVi}`, 88, 250);
+
+            eCtx.font = '500 28px Inter, sans-serif';
+            eCtx.fillStyle = 'rgba(255,255,255,0.9)';
+            eCtx.fillText(`(${seg.midEn} / ${seg.outEn})`, 88, 302);
+
+            // Khung nội dung trắng bên dưới
+            eCtx.fillStyle = '#ffffff';
+            eCtx.beginPath();
+            eCtx.roundRect(48, 384, 984, 560, 36);
+            eCtx.fill();
+            eCtx.lineWidth = 2;
+            eCtx.strokeStyle = '#e2e8f0';
+            eCtx.stroke();
+
+            // Hàm xuống dòng tự động trên Canvas
+            function wrapText(context, text, x, y, maxWidth, lineHeight) {
+                const words = text.split(' ');
+                let line = '';
+                let currentY = y;
+                for (let n = 0; n < words.length; n++) {
+                    const testLine = line + words[n] + ' ';
+                    const metrics = context.measureText(testLine);
+                    if (metrics.width > maxWidth && n > 0) {
+                        context.fillText(line, x, currentY);
+                        line = words[n] + ' ';
+                        currentY += lineHeight;
+                    } else {
+                        line = testLine;
+                    }
+                }
+                context.fillText(line, x, currentY);
+                return currentY + lineHeight;
+            }
+
+            let curY = 445;
+            // Bản chất
+            eCtx.fillStyle = '#64748b';
+            eCtx.font = 'bold 20px Inter, sans-serif';
+            eCtx.fillText('💡 BẢN CHẤT CẢM XÚC', 88, curY);
+            curY += 36;
+            eCtx.fillStyle = '#1e293b';
+            eCtx.font = '500 25px Inter, sans-serif';
+            curY = wrapText(eCtx, seg.desc, 88, curY, 900, 36) + 18;
+
+            // Biểu hiện
+            eCtx.fillStyle = '#64748b';
+            eCtx.font = 'bold 20px Inter, sans-serif';
+            eCtx.fillText('🔍 BIỂU HIỆN NHẬN DIỆN', 88, curY);
+            curY += 38;
+            eCtx.fillStyle = '#334155';
+            eCtx.font = '500 23px Inter, sans-serif';
+            curY = wrapText(eCtx, `• Tâm lý: ${seg.mental}`, 88, curY, 900, 34) + 8;
+            curY = wrapText(eCtx, `• Cơ thể: ${seg.physical}`, 88, curY, 900, 34) + 8;
+            curY = wrapText(eCtx, `• Hành vi: ${seg.behavior}`, 88, curY, 900, 34) + 20;
+
+            // Gợi ý
+            eCtx.fillStyle = seg.colorCore;
+            eCtx.font = 'bold 22px Inter, sans-serif';
+            wrapText(eCtx, `🌱 Gợi ý: ${seg.advice}`, 88, curY, 900, 32);
+
+            // Footer thương hiệu
+            eCtx.fillStyle = '#64748b';
+            eCtx.font = '600 22px Inter, sans-serif';
+            eCtx.fillText('🎡 Bánh Xe Cảm Xúc Tương Tác (Feelings Wheel) — Bạn đang cảm thấy thế nào?', 88, 1005);
+
+            // Xuất file tải về
+            const link = document.createElement('a');
+            link.download = `cam-xuc-${seg.outEn.toLowerCase()}.png`;
+            link.href = exportCanvas.toDataURL('image/png');
+            link.click();
+            showToast('Đã tải ảnh thẻ cảm xúc! Bạn có thể đăng ngay lên Facebook.', '🖼️');
+        }
+
+        // Sao chép Caption chuẩn bài đăng Facebook kèm link
+        function copyFacebookPostText() {
+            const seg = SEGMENTS[selectedIndex];
+            const shareUrl = window.location.href;
+            const caption = `🎡 BÁNH XE CẢM XÚC HÔM NAY CỦA MÌNH: ${seg.midVi.toUpperCase()} (${seg.outVi})!\n` +
+                `${seg.needMet ? '✨ Trạng thái: Nhu cầu đang được đáp ứng' : '⚡ Trạng thái: Nhu cầu chưa được đáp ứng'}\n\n` +
+                `💡 Bản chất: ${seg.desc}\n` +
+                `🔍 Biểu hiện:\n` +
+                `- Tâm lý: ${seg.mental}\n` +
+                `- Cơ thể: ${seg.physical}\n` +
+                `🌱 Gợi ý: ${seg.advice}\n\n` +
+                `👉 Bạn cũng thử quay bánh xe để xem hôm nay cảm xúc của mình là gì nhé:\n${shareUrl}`;
+
+            const tempInput = document.createElement('textarea');
+            tempInput.value = caption;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('Đã sao chép Caption & Link! Hãy dán vào bài đăng Facebook.', '📋');
+        }
+
+        // Tải xuống chính file HTML độc lập để người dùng host lên link miễn phí
+        function downloadStandaloneHtml() {
+            const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'banh-xe-cam-xuc.html';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Đã tải file banh-xe-cam-xuc.html về máy!', '⬇️');
+        }
+
+        // Thêm thẻ lịch sử các lần quay
+        function addHistoryTag(seg) {
+            historyItems.unshift(seg);
+            if (historyItems.length > 8) historyItems.pop();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const listEl = document.getElementById('historyList');
+            if (historyItems.length === 0) {
+                listEl.innerHTML = `<span class="text-xs text-slate-400 italic">Chưa có lịch sử quay. Hãy bấm "Quay Bánh Xe"!</span>`;
+                return;
+            }
+            listEl.innerHTML = '';
+            historyItems.forEach((item) => {
+                const btn = document.createElement('button');
+                btn.className = "text-xs font-semibold px-3 py-1.5 rounded-full text-white shadow-sm hover:opacity-90 transition flex items-center gap-1.5";
+                btn.style.backgroundColor = item.colorCore;
+                btn.textContent = `${item.midVi} (${item.outVi})`;
+                btn.onclick = () => {
+                    const idx = SEGMENTS.findIndex(s => s.outEn === item.outEn);
+                    if (idx !== -1) {
+                        selectedIndex = idx;
+                        drawWheel();
+                        updateResultUI(item, false);
+                    }
+                };
+                listEl.appendChild(btn);
+            });
+        }
+
+        // Cho phép người dùng nhấp trực tiếp vào bất kỳ ô nào trên bánh xe để xem mô tả
+        canvas.addEventListener('click', (e) => {
+            if (isSpinning) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left - rect.width / 2;
+            const y = e.clientY - rect.top - rect.height / 2;
+            const dist = Math.sqrt(x * x + y * y);
+            const maxRadius = rect.width * 0.485;
+
+            if (dist <= maxRadius && dist >= rect.width * 0.032) {
+                // Tính góc nhấp chuột so với trục -PI/2 và góc xoay hiện tại
+                let clickAngle = Math.atan2(y, x) + Math.PI / 2 - currentRotation;
+                clickAngle = ((clickAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+                const segAngle = (Math.PI * 2) / SEGMENTS.length;
+                const clickedIdx = Math.floor(clickAngle / segAngle) % SEGMENTS.length;
+
+                selectedIndex = clickedIdx;
+                playTickSound();
+                drawWheel();
+                updateResultUI(SEGMENTS[selectedIndex], true);
+            }
+        });
+
+        // Sự kiện nút bấm
+        spinBtn.addEventListener('click', spinWheel);
+
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+            historyItems = [];
+            renderHistory();
+        });
+
+        // Sự kiện chia sẻ Facebook & Modal hướng dẫn
+        document.getElementById('downloadCardBtn').addEventListener('click', downloadResultCardImage);
+        document.getElementById('copyPostBtn').addEventListener('click', copyFacebookPostText);
+        document.getElementById('downloadAppHtmlBtn').addEventListener('click', downloadStandaloneHtml);
+
+        const guideModal = document.getElementById('guideModal');
+        document.getElementById('openGuideBtn').addEventListener('click', () => {
+            guideModal.classList.remove('hidden');
+            guideModal.classList.add('flex');
+        });
+        ['closeGuideBtn', 'closeGuideBtnBottom'].forEach(id => {
+            document.getElementById(id).addEventListener('click', () => {
+                guideModal.classList.add('hidden');
+                guideModal.classList.remove('flex');
+            });
+        });
+
+        // Khởi chạy khi tải trang (hỗ trợ mở trực tiếp cảm xúc từ link share Facebook)
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = () => {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const sharedEmotion = params.get('emotion');
+                if (sharedEmotion) {
+                    const foundIdx = SEGMENTS.findIndex(s => s.outEn.toLowerCase() === sharedEmotion.toLowerCase());
+                    if (foundIdx !== -1) {
+                        selectedIndex = foundIdx;
+                        const segAngle = (Math.PI * 2) / SEGMENTS.length;
+                        currentRotation = -(foundIdx + 0.5) * segAngle;
+                    }
+                }
+            } catch (e) {}
+
+            resizeCanvas();
+            updateResultUI(SEGMENTS[selectedIndex], false);
+        };
+    </script>
+
+</body></html>
